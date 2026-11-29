@@ -1,0 +1,35 @@
+{
+  "name": "painel-mercado-b3",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js",
+    "cepea:import": "node --env-file=.env.local scripts/import-cepea-milho.mjs"
+  },
+  "dependencies": {
+    "lightweight-charts": "^4.2.2",
+    "lucide-react": "^0.468.0",
+    "next": "^15.1.6",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "yahoo-finance2": "^4.0.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "xlsx": "^0.18.5"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
