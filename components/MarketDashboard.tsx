@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowUpRight, BarChart3, Calculator, CalendarRange, X } from "lucide-react";
 import { useEconomicIntelligence } from "@/hooks/useEconomicIntelligence";
 import { useMarketData } from "@/hooks/useMarketData";
@@ -14,8 +14,9 @@ import { convertCandlesToHistoricalBrl } from "@/lib/seasonality";
 import type { SelectedAssetInfo } from "@/lib/types";
 import { DEFAULT_WATCHLIST } from "@/lib/watchlist";
 import { CommodityFxImpactCard } from "./CommodityFxImpactCard";
+import { DemoTour, type DemoStep, type DemoTargetKey } from "./DemoTour";
 import { FxSimulator } from "./FxSimulator";
-import { MarketRadar } from "./MarketRadar";
+import { MarketRadar, type RadarTab } from "./MarketRadar";
 import { SeasonalityPanel } from "./SeasonalityPanel";
 import { SmartChart } from "./SmartChart";
 import { StrategicHeader } from "./StrategicHeader";
@@ -70,6 +71,130 @@ const SECONDARY_BENCHMARKS: readonly SelectedAssetInfo[] = [
 
 type RightPanelMode = "charts" | "simulator" | "seasonality";
 
+const DEMO_STEPS: readonly DemoStep[] = [
+  {
+    id: "intro",
+    target: "intro",
+    badge: "Apresentação",
+    title: "Dynamics Trade — Inteligência de Mercado & Commodities",
+    description:
+      "Painel executivo desenvolvido para empresários, compradores de commodities e investidores que precisam acompanhar diariamente câmbio, bolsas, indicadores macroeconômicos e preços físicos no Brasil com transparência e confiabilidade.",
+    highlights: [
+      "O que analisa: mercado físico brasileiro (CEPEA/ESALQ), bolsas internacionais (CBOT/ICE) convertidas em R$/unidade BR, câmbio, B3, juros (Selic/IPCA) e sazonalidade histórica.",
+      "Para quem foi pensado: decisores de compra, gestão financeira e salas executivas (com Modo TV para acompanhamento contínuo em tela cheia).",
+      "Compromisso de integridade: zero dados simulados — cada indicador informa sua origem, horário e atualidade.",
+    ],
+  },
+  {
+    id: "header",
+    target: "header",
+    badge: "Visão Executiva",
+    title: "Indicadores Estratégicos em Tempo Real",
+    description:
+      "Faixa superior com os 6 pilares do dia: Dólar Comercial, Ibovespa, S&P 500, Brent, Milho CEPEA (sc 60kg) e Ouro. Cada card exibe um ponto de status indicando origem, horário e atualidade da cotação.",
+    highlights: [
+      "Clique em qualquer card para abrir o gráfico correspondente.",
+      "Botão TV ON/OFF controla a rotação automática do painel em monitores.",
+    ],
+  },
+  {
+    id: "radar-panorama",
+    target: "radar",
+    badge: "Radar · Panorama",
+    title: "Panorama Executivo do Dia & Macro BCB",
+    description:
+      "Leitura automática resumindo o comportamento do dólar, bolsa e commodities no dia — protegida contra conclusões falsas se alguma fonte estiver parcial ou defasada.",
+    highlights: [
+      "Faixa Macro BCB com Selic Meta, IPCA 12m e expectativas Focus.",
+      "Clique em Selic ou IPCA para abrir a série histórica oficial do Banco Central.",
+    ],
+  },
+  {
+    id: "radar-agenda",
+    target: "radar",
+    badge: "Radar · Agenda Econômica",
+    title: "Agenda de Eventos que Movimentam Preços",
+    description:
+      "Consolida divulgações oficiais do IBGE com o calendário confirmado de Copom, FOMC, WASDE (USDA) e Conab, além de recorrências semanais (Focus e estoques EIA).",
+    highlights: [
+      "Cada evento identifica origem (API oficial, confirmado ou recorrente) e nível de impacto.",
+      "Ajuda o comprador a antecipar dias de maior volatilidade no câmbio e nos grãos.",
+    ],
+  },
+  {
+    id: "radar-noticias",
+    target: "radar",
+    badge: "Radar · Notícias",
+    title: "Notícias Curadas por Tema Estratégico",
+    description:
+      "Feed enxuto com notícias de fontes oficiais (IBGE) e veículos econômicos, classificadas automaticamente em Câmbio, Juros, Agro, Energia e Macro.",
+    highlights: [
+      "No Modo TV, as 3 abas do Radar alternam automaticamente a cada 28 segundos.",
+      "Clique em qualquer manchete para abrir a matéria original na fonte.",
+    ],
+  },
+  {
+    id: "monitor",
+    target: "monitor",
+    badge: "Monitoramento",
+    title: "Monitor de Mercado (Ações, Commodities, Moedas e Índices)",
+    description:
+      "Tabela densa com filtros, ordenação e variações por período (Dia, Semana, Mês, Ano). Na aba Commodities, separa o mercado físico brasileiro (CEPEA) das bolsas internacionais (CME/ICE).",
+    highlights: [
+      "Cotações internacionais já mostram a referência convertida em R$ e unidade BR.",
+      "No Modo TV, as abas alternam automaticamente a cada 40 segundos.",
+    ],
+  },
+  {
+    id: "cepea-milho",
+    target: "rightPanel",
+    badge: "Mercado Brasileiro · CEPEA",
+    title: "Milho Físico Nacional com Histórico Próprio (2004–2026)",
+    description:
+      "Selecionamos o Milho CEPEA/ESALQ em R$/saca 60 kg. O painel alimenta o gráfico diretamente do nosso banco histórico no Supabase (mais de 5.500 pregões), com captura diária automática.",
+    highlights: [
+      "Sem conversão cambial artificial: preço físico real do mercado brasileiro.",
+      "Alterne entre 5D, 1M, 3M, 6M, 1A e 5A no topo do gráfico.",
+    ],
+  },
+  {
+    id: "seasonality",
+    target: "rightPanel",
+    badge: "Inteligência Histórica",
+    title: "Sazonalidade e Posicionamento de Preço",
+    description:
+      "Compara o comportamento do ano atual contra a média e a faixa dos últimos 5 anos completos (2021–2025), além de mostrar percentil estatístico, distância da mediana e variação anual (YoY).",
+    highlights: [
+      "Passe o mouse sobre os meses para ver valor absoluto (R$/sc) e variação (%).",
+      "Separa percentil estatístico da posição linear na faixa Mín–Máx.",
+    ],
+  },
+  {
+    id: "intl-basis",
+    target: "rightPanel",
+    badge: "Bolsa Internacional → R$",
+    title: "Referência Internacional Convertida + Diferencial CEPEA",
+    description:
+      "Agora exibimos o Milho em Chicago (CBOT) convertido pelo dólar histórico de cada data para R$/saca 60 kg, com o diferencial indicativo frente ao CEPEA físico e o Card de Impacto Combinado (Commodity + Câmbio).",
+    highlights: [
+      "Botão no canto permite alternar entre R$/saca 60 kg e US$ · Bolsa.",
+      "Transparência total: a etiqueta sempre deixa clara a origem da série.",
+    ],
+  },
+  {
+    id: "simulator",
+    target: "rightPanel",
+    badge: "Apoio à Decisão",
+    title: "Simulador Cambial Integrado",
+    description:
+      "Ferramenta rápida para simular custos e receitas em moeda estrangeira usando o dólar comercial de referência atualizado no painel, sem sair da tela.",
+    highlights: [
+      "Ideal para reuniões de compra, precificação e avaliação de câmbio.",
+      "Use as setas do teclado (← →) ou o botão Auto para apresentar sem clicar.",
+    ],
+  },
+];
+
 export function MarketDashboard() {
   const [selectedAsset, setSelectedAsset] = useState<SelectedAssetInfo>({
     symbol: DEFAULT_WATCHLIST[0] ?? "PETR4",
@@ -87,6 +212,26 @@ export function MarketDashboard() {
     "brl" | "usd"
   >("brl");
   const [tvModeEnabled, setTvModeEnabled] = useState<boolean>(true);
+  const [demoOpen, setDemoOpen] = useState<boolean>(false);
+  const [demoStepIndex, setDemoStepIndex] = useState<number>(0);
+  const [forcedRadarTab, setForcedRadarTab] = useState<RadarTab | null>(null);
+
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const radarRef = useRef<HTMLDivElement | null>(null);
+  const monitorRef = useRef<HTMLDivElement | null>(null);
+  const rightPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const demoTargets = useMemo<
+    Record<DemoTargetKey, React.RefObject<HTMLDivElement | null>>
+  >(
+    () => ({
+      header: headerRef,
+      radar: radarRef,
+      monitor: monitorRef,
+      rightPanel: rightPanelRef,
+    }),
+    []
+  );
   const [dismissedWarning, setDismissedWarning] = useState<string | null>(null);
 
   const {
@@ -214,29 +359,111 @@ export function MarketDashboard() {
     };
   }, [selectedAsset, cepea, commodities, usdBrl]);
 
+  const effectiveTvMode = tvModeEnabled && !demoOpen;
+
+  const applyDemoStepAction = useCallback(
+    (stepIdx: number): void => {
+      const step = DEMO_STEPS[stepIdx];
+      if (!step) return;
+
+      if (step.id === "radar-panorama") {
+        setForcedRadarTab("panorama");
+      } else if (step.id === "radar-agenda") {
+        setForcedRadarTab("agenda");
+      } else if (step.id === "radar-noticias") {
+        setForcedRadarTab("noticias");
+      } else {
+        setForcedRadarTab(null);
+      }
+
+      if (step.id === "cepea-milho" || step.id === "seasonality") {
+        const milhoCepea = cepea.find((item) => item.id === 77);
+        if (milhoCepea) {
+          setSelectedAsset({
+            symbol: "CEPEA:77",
+            title: milhoCepea.name,
+            subtitle: `CEPEA/Esalq · ${milhoCepea.unit}`,
+            precision: 2,
+            currencyPrefix: "R$ ",
+            isUsdCommodity: false,
+            cepeaIndicator: milhoCepea,
+          });
+        }
+        setRightMode(step.id === "seasonality" ? "seasonality" : "charts");
+        if (step.id === "cepea-milho") {
+          setRange("6mo");
+        }
+      } else if (step.id === "intl-basis") {
+        const milhoCbot = commodities.find((c) => c.symbol === "ZC=F");
+        if (milhoCbot) {
+          setSelectedAsset({
+            symbol: milhoCbot.symbol,
+            title: milhoCbot.displayCode,
+            subtitle: `${milhoCbot.name} · ${milhoCbot.exchange} (${milhoCbot.unit})`,
+            precision: 2,
+            currencyPrefix: milhoCbot.currency === "USc" ? "US¢ " : "US$ ",
+            isUsdCommodity: true,
+          });
+        }
+        setCommodityChartCurrency("brl");
+        setRightMode("charts");
+        setRange("3mo");
+      } else if (step.id === "simulator") {
+        setRightMode("simulator");
+      } else {
+        setRightMode("charts");
+      }
+    },
+    [cepea, commodities]
+  );
+
+  const handleToggleDemo = useCallback((): void => {
+    setDemoOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setDemoStepIndex(0);
+        applyDemoStepAction(0);
+      }
+      return next;
+    });
+  }, [applyDemoStepAction]);
+
+  const handleDemoStepChange = useCallback(
+    (nextIndex: number): void => {
+      setDemoStepIndex(nextIndex);
+      applyDemoStepAction(nextIndex);
+    },
+    [applyDemoStepAction]
+  );
+
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-black text-zinc-100 flex flex-col">
-      <StrategicHeader
-        fxRates={fxRates}
-        indices={indices}
-        commodities={commodities}
-        fxMeta={fxMeta}
-        quotesMeta={quotesMeta}
-        commoditiesMeta={commoditiesMeta}
-        marketStatus={marketStatus}
-        latestQuoteAt={latestQuoteAt}
-        secondsAgo={secondsAgo}
-        isRefreshing={isRefreshing}
-        tvModeEnabled={tvModeEnabled}
-        onToggleTvMode={() => setTvModeEnabled((prev) => !prev)}
-        onRefresh={() => {
-          void refreshNow();
-        }}
-        onSelectAsset={(asset) => {
-          setSelectedAsset(asset);
-          setRightMode("charts");
-        }}
-      />
+      <div ref={headerRef}>
+        <StrategicHeader
+          fxRates={fxRates}
+          indices={indices}
+          commodities={commodities}
+          cepea={cepea}
+          fxMeta={fxMeta}
+          quotesMeta={quotesMeta}
+          commoditiesMeta={commoditiesMeta}
+          marketStatus={marketStatus}
+          latestQuoteAt={latestQuoteAt}
+          secondsAgo={secondsAgo}
+          isRefreshing={isRefreshing}
+          tvModeEnabled={tvModeEnabled}
+          onToggleTvMode={() => setTvModeEnabled((prev) => !prev)}
+          demoActive={demoOpen}
+          onToggleDemo={handleToggleDemo}
+          onRefresh={() => {
+            void refreshNow();
+          }}
+          onSelectAsset={(asset) => {
+            setSelectedAsset(asset);
+            setRightMode("charts");
+          }}
+        />
+      </div>
 
       {warning && dismissedWarning !== warning && (
         <div className="px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-2 shrink-0">
@@ -259,7 +486,7 @@ export function MarketDashboard() {
       )}
 
       <main className="flex-1 min-h-0 p-2 flex flex-col gap-2">
-        <div className="shrink-0">
+        <div ref={radarRef} className="shrink-0">
           <MarketRadar
             fxRates={fxRates}
             indices={indices}
@@ -272,7 +499,8 @@ export function MarketDashboard() {
             macro={macro}
             calendar={calendar}
             news={news}
-            tvModeEnabled={tvModeEnabled}
+            tvModeEnabled={effectiveTvMode}
+            forcedTab={forcedRadarTab}
             onSelectAsset={(asset) => {
               setSelectedAsset(asset);
               setRightMode("charts");
@@ -285,7 +513,10 @@ export function MarketDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 flex-1 min-h-0">
           {/* Coluna esquerda (~58% ≈ 7/12) */}
-          <div className="lg:col-span-7 min-h-[480px] lg:min-h-0 lg:h-full">
+          <div
+            ref={monitorRef}
+            className="lg:col-span-7 min-h-[480px] lg:min-h-0 lg:h-full"
+          >
             <WatchlistTable
               quotes={quotes}
               commodities={commodities}
@@ -295,7 +526,7 @@ export function MarketDashboard() {
               usdBrlRate={usdBrl}
               selectedSymbol={selectedAsset.symbol}
               isLoading={isLoading}
-              tvModeEnabled={tvModeEnabled}
+              tvModeEnabled={effectiveTvMode}
               onSelectAsset={(asset) => {
                 setSelectedAsset(asset);
                 setRightMode("charts");
@@ -304,7 +535,10 @@ export function MarketDashboard() {
           </div>
 
           {/* Coluna direita (~42% ≈ 5/12) */}
-          <div className="lg:col-span-5 flex flex-col gap-2 lg:min-h-0 lg:h-full">
+          <div
+            ref={rightPanelRef}
+            className="lg:col-span-5 flex flex-col gap-2 lg:min-h-0 lg:h-full"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 border border-zinc-800 bg-zinc-950 rounded-sm text-xs shrink-0">
               <div className="inline-flex rounded-xs border border-zinc-800 bg-zinc-900 p-0.5">
                 <button
@@ -598,6 +832,18 @@ export function MarketDashboard() {
           </div>
         </div>
       </main>
+
+      <DemoTour
+        isOpen={demoOpen}
+        steps={DEMO_STEPS}
+        currentStepIndex={demoStepIndex}
+        targets={demoTargets}
+        onStepChange={handleDemoStepChange}
+        onClose={() => {
+          setDemoOpen(false);
+          setForcedRadarTab(null);
+        }}
+      />
     </div>
   );
 }

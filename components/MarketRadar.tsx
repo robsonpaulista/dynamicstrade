@@ -31,7 +31,7 @@ import type {
 } from "@/lib/types";
 import { StatusDot } from "./StatusDot";
 
-type RadarTab = "panorama" | "agenda" | "noticias";
+export type RadarTab = "panorama" | "agenda" | "noticias";
 
 const RADAR_TABS: readonly RadarTab[] = ["panorama", "agenda", "noticias"];
 /** Ritmo independente e dessincronizado do Monitor de Mercado (40s). */
@@ -50,6 +50,7 @@ interface MarketRadarProps {
   calendar?: CalendarResponse | null;
   news?: NewsResponse | null;
   tvModeEnabled?: boolean;
+  forcedTab?: RadarTab | null;
   onSelectAsset?: (asset: SelectedAssetInfo) => void;
 }
 
@@ -118,12 +119,20 @@ export function MarketRadar({
   calendar,
   news,
   tvModeEnabled = true,
+  forcedTab = null,
   onSelectAsset,
 }: MarketRadarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<RadarTab>("panorama");
   const [tvRotate, setTvRotate] = useState<boolean>(tvModeEnabled);
   const [countdown, setCountdown] = useState<number>(RADAR_TV_SECONDS);
+
+  useEffect(() => {
+    if (forcedTab) {
+      setCollapsed(false);
+      setActiveTab(forcedTab);
+    }
+  }, [forcedTab]);
 
   useEffect(() => {
     setTvRotate(tvModeEnabled);

@@ -1,8 +1,9 @@
 "use client";
 
-import { RefreshCw, Tv } from "lucide-react";
+import { Presentation, RefreshCw, Tv } from "lucide-react";
 import type { SourceMeta } from "@/hooks/useMarketData";
 import {
+  formatBRL,
   formatBrasiliaTime,
   formatFx,
   formatPercent,
@@ -11,6 +12,7 @@ import {
   getChangeColorClass,
 } from "@/lib/format";
 import type {
+  CepeaIndicator,
   CommodityQuote,
   DataStatus,
   FxRate,
@@ -24,6 +26,7 @@ interface StrategicHeaderProps {
   fxRates: FxRate[];
   indices: IndexQuote[];
   commodities: CommodityQuote[];
+  cepea: CepeaIndicator[];
   fxMeta?: SourceMeta | null;
   quotesMeta?: SourceMeta | null;
   commoditiesMeta?: SourceMeta | null;
@@ -33,6 +36,8 @@ interface StrategicHeaderProps {
   isRefreshing: boolean;
   tvModeEnabled: boolean;
   onToggleTvMode: () => void;
+  demoActive: boolean;
+  onToggleDemo: () => void;
   onRefresh: () => void;
   onSelectAsset: (asset: SelectedAssetInfo) => void;
 }
@@ -41,6 +46,7 @@ export function StrategicHeader({
   fxRates,
   indices,
   commodities,
+  cepea,
   fxMeta,
   quotesMeta,
   commoditiesMeta,
@@ -50,6 +56,8 @@ export function StrategicHeader({
   isRefreshing,
   tvModeEnabled,
   onToggleTvMode,
+  demoActive,
+  onToggleDemo,
   onRefresh,
   onSelectAsset,
 }: StrategicHeaderProps) {
@@ -57,7 +65,7 @@ export function StrategicHeader({
   const ibov = indices.find((i) => i.symbol === "^BVSP");
   const sp500 = indices.find((i) => i.symbol === "^GSPC");
   const brent = commodities.find((c) => c.symbol === "BZ=F");
-  const soja = commodities.find((c) => c.symbol === "ZS=F");
+  const milhoCepea = cepea.find((c) => c.id === 77);
   const ouro = commodities.find((c) => c.symbol === "GC=F");
 
   const quoteTimeLabel = formatBrasiliaTime(latestQuoteAt);
@@ -106,6 +114,24 @@ export function StrategicHeader({
             <span className="text-zinc-600 mx-1">·</span>
             Sync há <strong className="text-zinc-200">{secondsAgo}s</strong>
           </span>
+
+          <button
+            type="button"
+            onClick={onToggleDemo}
+            title={
+              demoActive
+                ? "Encerrar apresentação guiada"
+                : "Iniciar apresentação guiada das funcionalidades"
+            }
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors cursor-pointer text-[11px] font-medium ${
+              demoActive
+                ? "border-amber-400 bg-amber-500 text-zinc-950 font-semibold"
+                : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-amber-500/40 hover:text-amber-300"
+            }`}
+          >
+            <Presentation className="h-3 w-3" />
+            <span className="hidden sm:inline">Demo</span>
+          </button>
 
           <button
             type="button"
@@ -218,23 +244,24 @@ export function StrategicHeader({
           }
         />
         <StrategicCard
-          label="SOJA · CHICAGO"
-          value={soja ? formatUSD(soja.priceUsd) : "—"}
-          change={soja?.changeDay ?? null}
-          status={soja?.status ?? "unavailable"}
-          updatedAt={soja?.updatedAt}
-          source={commoditiesMeta?.sourceLabel ?? "Yahoo Finance"}
-          fromCache={commoditiesMeta?.fromCache}
-          onClick={() =>
+          label="MILHO · CEPEA"
+          value={milhoCepea ? formatBRL(milhoCepea.valueBrl) : "—"}
+          change={null}
+          status={milhoCepea ? "close" : "unavailable"}
+          updatedAt={milhoCepea?.date}
+          source="CEPEA/ESALQ (sc 60kg)"
+          onClick={() => {
+            if (!milhoCepea) return;
             onSelectAsset({
-              symbol: "ZS=F",
-              title: "SOJA",
-              subtitle: "Soja · CBOT (US$/bushel)",
+              symbol: "CEPEA:77",
+              title: milhoCepea.name,
+              subtitle: `CEPEA/Esalq · ${milhoCepea.unit}`,
               precision: 2,
-              currencyPrefix: "US$ ",
-              isUsdCommodity: true,
-            })
-          }
+              currencyPrefix: "R$ ",
+              isUsdCommodity: false,
+              cepeaIndicator: milhoCepea,
+            });
+          }}
         />
         <StrategicCard
           label="OURO · ONÇA"
