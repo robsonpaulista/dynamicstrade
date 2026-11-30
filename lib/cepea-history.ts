@@ -1,3 +1,4 @@
+import { clearCache, getCached, setCached } from "./cache";
 import { fetchCepeaIndicators } from "./cepea";
 import { getDb } from "./db";
 import type {
@@ -13,6 +14,11 @@ export const CEPEA_MILHO_WIDGET_ID = 77;
 export const CEPEA_MILHO_UNIT = "R$/saca 60 kg";
 export const CEPEA_MILHO_SOURCE_LABEL = "CEPEA/ESALQ · histórico próprio";
 export const CEPEA_MILHO_DAILY_SOURCE = "CEPEA/ESALQ (widget diário)";
+
+const CEPEA_DB_CACHE_PREFIX = "cepea-db:";
+const CEPEA_MILHO_CACHE_KEY = `${CEPEA_DB_CACHE_PREFIX}milho`;
+/** Indicador CEPEA só muda 1x por dia útil: 6h de cache evita leituras repetidas no Supabase. */
+const CEPEA_MILHO_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export interface CepeaDailyRow {
   /** Data no formato YYYY-MM-DD. */
@@ -224,6 +230,9 @@ export async function captureDailyCepeaMilho(
     ]
   );
 
+  // Invalida o cache em memória para que a próxima leitura já reflita o novo fechamento
+  clearCache(CEPEA_DB_CACHE_PREFIX);
+
   return {
     ok: true,
     indicatorId: CEPEA_MILHO_INDICATOR_ID,
@@ -238,6 +247,11 @@ export async function captureDailyCepeaMilho(
 export async function fetchCepeaMilhoHistory(
   now: Date = new Date()
 ): Promise<CepeaHistoryResponse> {
+  const cached = getCached<CepeaHistoryResponse>(CEPEA_MILHO_CACHE_KEY);
+  if (cached) {
+    return { ...cached, fromCache: true };
+  }
+
   const updatedAt = now.toISOString();
 
   try {
@@ -263,7 +277,7 @@ export async function fetchCepeaMilhoHistory(
     const firstDate = candles.length > 0 ? candles[0]!.time : null;
     const hasData = candles.length > 0;
 
-    return {
+    const response: CepeaHistoryResponse = {
       status: hasData ? "success" : "unavailable",
       freshness: deriveCepeaFreshness(lastDate, now),
       fromCache: false,
@@ -282,6 +296,12 @@ export async function fetchCepeaMilhoHistory(
         ? undefined
         : "Nenhum registro do CEPEA Milho encontrado no banco.",
     };
+
+    if (hasData) {
+      setCached(CEPEA_MILHO_CACHE_KEY, response, CEPEA_MILHO_CACHE_TTL_MS);
+    }
+
+    return response;
   } catch (err: unknown) {
     const detail = err instanceof Error ? err.message : "erro desconhecido";
     console.error("[cepea] falha ao consultar histórico do Milho:", detail);
