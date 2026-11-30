@@ -4,6 +4,8 @@ import { getDb } from "./db";
 import type {
   CandlePoint,
   CepeaHistoryResponse,
+  CepeaIndicator,
+  CepeaRegionalQuote,
   DataFreshness,
   HistoryResponse,
 } from "./types";
@@ -322,5 +324,250 @@ export async function fetchCepeaMilhoHistory(
       updatedAt,
       warning: "Histórico CEPEA Milho indisponível no momento (falha ao consultar o banco).",
     };
+  }
+}
+
+const CEPEA_FEIJAO_CACHE_KEY = `${CEPEA_DB_CACHE_PREFIX}feijao-latest`;
+
+const FEIJAO_REGION_LABELS: Readonly<Record<string, string>> = {
+  barreiras: "Barreiras (BA)",
+  "centro-noroeste-goiano": "Centro/Noroeste Goiano",
+  curitiba: "Curitiba (PR)",
+  "distrito-federal": "Distrito Federal",
+  itapeva: "Itapeva (SP)",
+  "leste-goiano": "Leste Goiano",
+  "metade-sul-do-parana": "Metade Sul do Paraná",
+  "noroeste-de-minas": "Noroeste de Minas",
+  "noroeste-do-parana": "Noroeste do Paraná",
+  "oeste-catarinense": "Oeste Catarinense",
+  "sao-paulo": "São Paulo",
+  sorriso: "Sorriso (MT)",
+  "triang-mineiro-alto-paranaiba": "Triâng. Mineiro/Alto Paranaíba",
+};
+
+interface FeijaoGroupConfig {
+  id: number;
+  prefix: string;
+  name: string;
+  referenceRegionSlug: string;
+}
+
+const FEIJAO_GROUPS: readonly FeijaoGroupConfig[] = [
+  {
+    id: 901,
+    prefix: "feijao-carioca-p12:",
+    name: "Feijão-Carioca P12 / Nota 9+",
+    referenceRegionSlug: "sao-paulo",
+  },
+  {
+    id: 902,
+    prefix: "feijao-carioca-n8:",
+    name: "Feijão-Carioca Notas 8 e 8,5",
+    referenceRegionSlug: "sao-paulo",
+  },
+  {
+    id: 903,
+    prefix: "feijao-preto-t1:",
+    name: "Feijão-Preto Tipo 1",
+    referenceRegionSlug: "curitiba",
+  },
+] as const;
+
+const FEIJAO_CHART_INDICATOR_MAP: Readonly<Record<string, string>> = {
+  "CEPEA:901": "feijao-carioca-p12:sao-paulo",
+  "CEPEA:902": "feijao-carioca-n8:sao-paulo",
+  "CEPEA:903": "feijao-preto-t1:curitiba",
+};
+
+export function isCepeaFeijaoChartSymbol(symbol: string): boolean {
+  return Object.prototype.hasOwnProperty.call(
+    FEIJAO_CHART_INDICATOR_MAP,
+    symbol
+  );
+}
+
+export async function fetchCepeaFeijaoHistoryAsChart(
+  symbol: string,
+  range = "3mo",
+  interval = "1d",
+  now: Date = new Date()
+): Promise<HistoryResponse> {
+  const indicatorId = FEIJAO_CHART_INDICATOR_MAP[symbol];
+  const updatedAt = now.toISOString();
+
+  if (!indicatorId) {
+    return {
+      symbol,
+      range,
+      interval,
+      candles: [],
+      anomalyCount: 0,
+      updatedAt,
+      source: "unavailable",
+      status: "unavailable",
+      freshness: "unknown",
+      fromCache: false,
+      requested: 1,
+      received: 0,
+      missing: 1,
+      warning: "Série de Feijão não mapeada.",
+    };
+  }
+
+  const cacheKey = `${CEPEA_DB_CACHE_PREFIX}series:${indicatorId}`;
+  let allCandles = getCached<CandlePoint[]>(cacheKey);
+  let fromCache = Boolean(allCandles);
+
+  if (!allCandles) {
+    try {
+      const result = await getDb().query<{
+        time: string;
+        price_brl: string;
+      }>(
+        `select to_char(price_date, 'YYYY-MM-DD') as time, price_brl
+           from dynamics_trade.cepea_indicator_daily
+          where indicator_id = $1
+          order by price_date asc`,
+        [indicatorId]
+      );
+      allCandles = toCepeaCandles(
+        result.rows.map((r) => ({
+          time: r.time,
+          priceBrl: Number(r.price_brl),
+          priceUsd: null,
+        }))
+      );
+      if (allCandles.length > 0) {
+        setCached(cacheKey, allCandles, CEPEA_MILHO_CACHE_TTL_MS);
+      }
+      fromCache = false;
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : "erro desconhecido";
+      console.error(`[cepea] falha ao consultar série ${indicatorId}:`, detail);
+      return {
+        symbol,
+        range,
+        interval,
+        candles: [],
+        anomalyCount: 0,
+        updatedAt,
+        source: "unavailable",
+        status: "error",
+        freshness: "unknown",
+        fromCache: false,
+        requested: 1,
+        received: 0,
+        missing: 1,
+        warning: "Histórico CEPEA Feijão indisponível no momento.",
+      };
+    }
+  }
+
+  const candles = filterCepeaCandlesByRange(allCandles, range);
+  const lastDate =
+    allCandles.length > 0 ? allCandles[allCandles.length - 1]!.time : null;
+  const hasData = candles.length > 0;
+
+  return {
+    symbol,
+    range,
+    interval,
+    candles,
+    anomalyCount: 0,
+    updatedAt,
+    source: hasData ? "cepea-db" : "unavailable",
+    status: hasData ? "success" : "unavailable",
+    freshness: deriveCepeaFreshness(lastDate, now),
+    fromCache,
+    requested: 1,
+    received: hasData ? 1 : 0,
+    missing: hasData ? 0 : 1,
+    warning: hasData
+      ? undefined
+      : "Nenhum histórico encontrado para este tipo de Feijão.",
+  };
+}
+
+function formatIsoDateToBr(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/**
+ * Busca a última cotação gravada no banco (dynamics_trade.cepea_indicator_daily)
+ * para as séries de Feijão (CEPEA/CNA) e agrupa nos 3 indicadores principais
+ * exibidos em Commodities -> Mercado Brasileiro.
+ */
+export async function fetchCepeaFeijaoIndicators(): Promise<CepeaIndicator[]> {
+  const cached = getCached<CepeaIndicator[]>(CEPEA_FEIJAO_CACHE_KEY);
+  if (cached) return cached;
+
+  try {
+    const result = await getDb().query<{
+      indicator_id: string;
+      price_date: string;
+      price_brl: string;
+    }>(
+      `select distinct on (indicator_id)
+              indicator_id,
+              to_char(price_date, 'YYYY-MM-DD') as price_date,
+              price_brl
+         from dynamics_trade.cepea_indicator_daily
+        where indicator_id like 'feijao-%'
+        order by indicator_id, price_date desc`
+    );
+
+    if (result.rows.length === 0) return [];
+
+    const indicators: CepeaIndicator[] = [];
+
+    for (const group of FEIJAO_GROUPS) {
+      const groupRows = result.rows.filter((r) =>
+        r.indicator_id.startsWith(group.prefix)
+      );
+      if (groupRows.length === 0) continue;
+
+      const regions: CepeaRegionalQuote[] = groupRows
+        .map((r) => {
+          const slug = r.indicator_id.slice(group.prefix.length);
+          return {
+            indicatorId: r.indicator_id,
+            region: FEIJAO_REGION_LABELS[slug] ?? slug,
+            valueBrl: Number(r.price_brl),
+            date: formatIsoDateToBr(r.price_date),
+          };
+        })
+        .filter((r) => Number.isFinite(r.valueBrl) && r.valueBrl > 0)
+        .sort((a, b) => a.region.localeCompare(b.region, "pt-BR"));
+
+      if (regions.length === 0) continue;
+
+      const refIndicatorId = `${group.prefix}${group.referenceRegionSlug}`;
+      const reference =
+        regions.find((r) => r.indicatorId === refIndicatorId) ?? regions[0]!;
+
+      indicators.push({
+        id: group.id,
+        name: group.name,
+        unit: "sc 60kg",
+        currencySymbol: "R$",
+        value: reference.valueBrl,
+        valueBrl: reference.valueBrl,
+        date: reference.date,
+        sourceNote: `CEPEA/CNA · ref. ${reference.region} (${regions.length} praças)`,
+        regions,
+      });
+    }
+
+    if (indicators.length > 0) {
+      setCached(CEPEA_FEIJAO_CACHE_KEY, indicators, CEPEA_MILHO_CACHE_TTL_MS);
+    }
+
+    return indicators;
+  } catch (err: unknown) {
+    const detail = err instanceof Error ? err.message : "erro desconhecido";
+    console.error("[cepea] falha ao consultar indicadores de Feijão:", detail);
+    return [];
   }
 }

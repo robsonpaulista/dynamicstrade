@@ -12,3 +12,5 @@ next-env.d.ts
 # Arquivo bruto baixado do CEPEA (licença/termos de uso da fonte: não versionar)
 CEPEA_*.xls
 CEPEA_*.xlsx
+cepea-consulta-*.xls
+cepea-consulta-*.xlsx

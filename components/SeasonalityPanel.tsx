@@ -79,7 +79,12 @@ export function SeasonalityPanel({ asset }: SeasonalityPanelProps) {
   const isContinuousFuture = asset.symbol.endsWith("=F");
   // Milho CEPEA já vem em R$/saca 60 kg: não converte câmbio nem usa bolsa internacional.
   const isCepeaMilho = asset.cepeaIndicator?.id === CEPEA_MILHO_ID;
-  const canConvertBrl = Boolean(asset.isUsdCommodity) && !isCepeaMilho;
+  const isCepeaFeijao =
+    asset.cepeaIndicator?.id === 901 ||
+    asset.cepeaIndicator?.id === 902 ||
+    asset.cepeaIndicator?.id === 903;
+  const canConvertBrl =
+    Boolean(asset.isUsdCommodity) && !isCepeaMilho && !isCepeaFeijao;
   const brUnitSpec = useMemo(
     () => (canConvertBrl ? getCommodityBrUnit(asset.symbol) : null),
     [asset.symbol, canConvertBrl]
@@ -152,8 +157,9 @@ export function SeasonalityPanel({ asset }: SeasonalityPanelProps) {
     () =>
       computeHistoricalIntelligence(effectiveCandles, {
         isRateSeries,
+        allowPartialHistory: isCepeaFeijao,
       }),
-    [effectiveCandles, isRateSeries]
+    [effectiveCandles, isRateSeries, isCepeaFeijao]
   );
 
   const displayPrefix =

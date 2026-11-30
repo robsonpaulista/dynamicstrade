@@ -89,6 +89,13 @@ export interface CommodityQuote {
   status: DataStatus;
 }
 
+export interface CepeaRegionalQuote {
+  indicatorId: string;
+  region: string;
+  valueBrl: number;
+  date: string;
+}
+
 export interface CepeaIndicator {
   id: number;
   name: string;
@@ -99,6 +106,10 @@ export interface CepeaIndicator {
   valueBrl: number;
   date: string;
   relatedSymbol?: string;
+  /** Nota de origem opcional (ex.: CEPEA/CNA · banco próprio). */
+  sourceNote?: string;
+  /** Cotações regionais (ex.: praças de Feijão CEPEA/CNA). */
+  regions?: CepeaRegionalQuote[];
 }
 
 export interface IndexQuote {

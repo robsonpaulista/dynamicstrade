@@ -19,6 +19,7 @@ export const DEFAULT_WATCHLIST: readonly string[] = [
   "CSNA3",
   "LREN3",
   "HAPV3",
+  "ANTH34",
 ] as const;
 
 export interface CommodityDefinition {

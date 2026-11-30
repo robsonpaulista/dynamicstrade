@@ -269,11 +269,17 @@ export function useMarketData({
     return () => window.clearInterval(timerId);
   }, [lastUpdatedAt]);
 
-  // Histórico do gráfico principal (CEPEA:77 usa histórico próprio no banco; demais CEPEA são pontuais)
+  // Histórico do gráfico principal (CEPEA:77 e Feijão 901–903 usam histórico próprio no banco; demais CEPEA são pontuais)
   useEffect(() => {
+    const cepeaWithDbHistory = new Set([
+      "CEPEA:77",
+      "CEPEA:901",
+      "CEPEA:902",
+      "CEPEA:903",
+    ]);
     if (
       primaryChartSymbol.startsWith("CEPEA:") &&
-      primaryChartSymbol !== "CEPEA:77"
+      !cepeaWithDbHistory.has(primaryChartSymbol)
     ) {
       setPrimaryHistory(null);
       return;

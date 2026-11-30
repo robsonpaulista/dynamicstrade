@@ -311,7 +311,11 @@ export function MarketDashboard() {
     ? "R$ "
     : selectedAsset.currencyPrefix;
 
-  const isCepeaWithHistory = selectedAsset.cepeaIndicator?.id === 77;
+  const isCepeaWithHistory =
+    selectedAsset.cepeaIndicator?.id === 77 ||
+    selectedAsset.cepeaIndicator?.id === 901 ||
+    selectedAsset.cepeaIndicator?.id === 902 ||
+    selectedAsset.cepeaIndicator?.id === 903;
 
   const primaryOriginBadge = isCepeaWithHistory
     ? "Brasil · CEPEA"
@@ -623,8 +627,9 @@ export function MarketDashboard() {
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-400 mt-0.5">
-                          Indicador físico nacional ({selectedAsset.cepeaIndicator.unit}) · Ref.{" "}
-                          {selectedAsset.cepeaIndicator.date}
+                          {selectedAsset.cepeaIndicator.sourceNote
+                            ? `${selectedAsset.cepeaIndicator.sourceNote} · Ref. ${selectedAsset.cepeaIndicator.date}`
+                            : `Indicador físico nacional (${selectedAsset.cepeaIndicator.unit}) · Ref. ${selectedAsset.cepeaIndicator.date}`}
                         </p>
                       </div>
                       <div className="text-right font-mono shrink-0">
@@ -643,13 +648,63 @@ export function MarketDashboard() {
                       </div>
                     </div>
 
-                    <div className="text-[11.5px] text-zinc-400 leading-relaxed">
-                      A integração atual via widget público do CEPEA fornece
-                      apenas o indicador pontual do dia (sem série histórica
-                      integrada). Para evitar confusão, o painel não substitui
-                      automaticamente o preço físico brasileiro pelo histórico da
-                      bolsa internacional.
-                    </div>
+                    {selectedAsset.cepeaIndicator.regions &&
+                    selectedAsset.cepeaIndicator.regions.length > 0 ? (
+                      <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+                        <div className="overflow-y-auto border border-zinc-800/80 rounded-xs">
+                          <table className="w-full text-[11.5px]">
+                            <thead className="bg-zinc-900/90 text-[10px] uppercase tracking-wider text-zinc-400 sticky top-0">
+                              <tr>
+                                <th className="text-left px-2.5 py-1.5 font-semibold">
+                                  Praça / Região
+                                </th>
+                                <th className="text-right px-2.5 py-1.5 font-semibold">
+                                  R$/sc 60kg
+                                </th>
+                                <th className="text-right px-2.5 py-1.5 font-semibold">
+                                  Ref.
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-zinc-800/70">
+                              {selectedAsset.cepeaIndicator.regions.map((reg) => (
+                                <tr
+                                  key={reg.indicatorId}
+                                  className="hover:bg-zinc-900/60"
+                                >
+                                  <td className="px-2.5 py-1.5 text-zinc-200">
+                                    {reg.region}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-zinc-100">
+                                    R${" "}
+                                    {reg.valueBrl.toLocaleString("pt-BR", {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right font-mono text-zinc-400">
+                                    {reg.date}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="text-[10.5px] text-zinc-500">
+                          Fonte: CEPEA/CNA (CC BY-NC 4.0) · registro em banco próprio.
+                          Gráfico histórico e sazonalidade serão habilitados após
+                          importação da série histórica.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="text-[11.5px] text-zinc-400 leading-relaxed">
+                        A integração atual via widget público do CEPEA fornece
+                        apenas o indicador pontual do dia (sem série histórica
+                        integrada). Para evitar confusão, o painel não substitui
+                        automaticamente o preço físico brasileiro pelo histórico da
+                        bolsa internacional.
+                      </div>
+                    )}
 
                     {selectedAsset.cepeaIndicator.relatedSymbol && (() => {
                       const relSym = selectedAsset.cepeaIndicator.relatedSymbol;

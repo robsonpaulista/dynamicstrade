@@ -68,6 +68,12 @@ export interface HistoricalIntelligenceOptions {
   referenceYear?: number;
   /** True para séries já expressas em taxa (ex.: Selic, IPCA 12m) -> usa p.p. */
   isRateSeries?: boolean;
+  /**
+   * Permite calcular sazonalidade em séries recentes (ex.: Feijão CEPEA/CNA,
+   * lançado em set/2024) usando os anos anteriores disponíveis mesmo com menos
+   * de 12 meses ou apenas 1 ano anterior. Padrão: false.
+   */
+  allowPartialHistory?: boolean;
 }
 
 /**
@@ -166,6 +172,7 @@ export function computeHistoricalIntelligence(
       ? { referenceYear: optionsOrYear }
       : (optionsOrYear ?? {});
   const isRateSeries = options.isRateSeries ?? false;
+  const allowPartialHistory = options.allowPartialHistory ?? false;
 
   const valid = candles
     .filter((c) => Number.isFinite(c.close) && c.close > 0)
@@ -219,11 +226,22 @@ export function computeHistoricalIntelligence(
   }
 
   // Exige cobertura completa dos 12 meses (Jan–Dez) para considerar um ano completo
-  const completePriorYears = Array.from(byYear.entries())
+  const strictPriorYears = Array.from(byYear.entries())
     .filter(([year, data]) => year < currentYear && data.months.size === 12)
     .map(([year]) => year)
     .sort((a, b) => a - b)
     .slice(-5);
+
+  const usedPartialFallback =
+    allowPartialHistory && strictPriorYears.length < 2;
+
+  const completePriorYears = usedPartialFallback
+    ? Array.from(byYear.entries())
+        .filter(([year, data]) => year < currentYear && data.months.size >= 1)
+        .map(([year]) => year)
+        .sort((a, b) => a - b)
+        .slice(-5)
+    : strictPriorYears;
 
   const currentBucket = byYear.get(currentYear);
 
@@ -363,7 +381,7 @@ export function computeHistoricalIntelligence(
     sampleSize: sortedCloses.length,
   };
 
-  if (completePriorYears.length < 2) {
+  if (completePriorYears.length < (usedPartialFallback ? 1 : 2)) {
     return {
       sufficientData: false,
       reason: `Apenas ${completePriorYears.length} ano(s) completo(s) de 12 meses disponível(is); mínimo de 2 anos para sazonalidade confiável.`,
@@ -377,6 +395,9 @@ export function computeHistoricalIntelligence(
 
   return {
     sufficientData: true,
+    reason: usedPartialFallback
+      ? `Série recente (base parcial: ${completePriorYears.join(", ")}) — exibindo sazonalidade com os meses disponíveis.`
+      : undefined,
     currentYear,
     completePriorYears,
     anomalyCount,

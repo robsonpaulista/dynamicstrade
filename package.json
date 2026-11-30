@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js",
-    "cepea:import": "node --env-file=.env.local scripts/import-cepea-milho.mjs"
+    "cepea:import": "node --env-file=.env.local scripts/import-cepea-milho.mjs",
+    "cepea:import-feijao": "node --env-file=.env.local scripts/import-cepea-feijao.mjs"
   },
   "dependencies": {
     "lightweight-charts": "^4.2.2",

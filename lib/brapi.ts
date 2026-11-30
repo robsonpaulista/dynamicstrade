@@ -11,7 +11,11 @@ import type {
   QuotesResponse,
   StockQuote,
 } from "./types";
-import { fetchCepeaMilhoHistoryAsChart } from "./cepea-history";
+import {
+  fetchCepeaFeijaoHistoryAsChart,
+  fetchCepeaMilhoHistoryAsChart,
+  isCepeaFeijaoChartSymbol,
+} from "./cepea-history";
 import { fetchBcbMacroHistory } from "./macro";
 import { fetchYahooHistory, fetchYahooQuotes, flagAnomalies } from "./yahoo";
 
@@ -227,6 +231,9 @@ export async function fetchHistory(
   }
   if (cleanSymbol === "CEPEA:77") {
     return fetchCepeaMilhoHistoryAsChart(range, interval);
+  }
+  if (isCepeaFeijaoChartSymbol(cleanSymbol)) {
+    return fetchCepeaFeijaoHistoryAsChart(cleanSymbol, range, interval);
   }
   const cacheKey = `history:${cleanSymbol}:${range}:${interval}`;
 
