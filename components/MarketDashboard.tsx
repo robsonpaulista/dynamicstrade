@@ -781,6 +781,67 @@ export function MarketDashboard() {
                   className="flex-1 min-h-0"
                   headerRight={
                     isCepeaWithHistory &&
+                    selectedAsset.cepeaIndicator?.regions &&
+                    selectedAsset.cepeaIndicator.regions.length > 0 ? (
+                      (() => {
+                        const cepeaItem = selectedAsset.cepeaIndicator;
+                        const regions = [...(cepeaItem.regions ?? [])].sort(
+                          (a, b) =>
+                            a.valueBrl - b.valueBrl ||
+                            a.region.localeCompare(b.region, "pt-BR")
+                        );
+                        const activeIndicatorId = selectedAsset.symbol.startsWith(
+                          "CEPEA:DB:"
+                        )
+                          ? selectedAsset.symbol.slice("CEPEA:DB:".length)
+                          : (
+                              regions.find(
+                                (r) =>
+                                  r.valueBrl === cepeaItem.valueBrl &&
+                                  r.date === cepeaItem.date
+                              ) ?? regions[0]
+                            )?.indicatorId ?? "";
+
+                        return (
+                          <select
+                            aria-label="Selecionar região do Feijão"
+                            value={activeIndicatorId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              const reg = regions.find(
+                                (r) => r.indicatorId === nextId
+                              );
+                              if (!reg) return;
+                              setSelectedAsset({
+                                ...selectedAsset,
+                                symbol: `CEPEA:DB:${reg.indicatorId}`,
+                                subtitle: `CEPEA/CNA · ${reg.region} · ${cepeaItem.unit}`,
+                              });
+                            }}
+                            className="bg-zinc-900 border border-zinc-700 hover:border-amber-500/40 rounded-xs px-2 py-0.5 text-[10.5px] font-mono text-zinc-200 focus:outline-none focus:border-amber-500 max-w-[230px] cursor-pointer"
+                          >
+                            {regions.map((reg) => {
+                              const refMonthYear = reg.date.includes("/")
+                                ? reg.date.slice(3)
+                                : reg.date;
+                              return (
+                                <option
+                                  key={reg.indicatorId}
+                                  value={reg.indicatorId}
+                                >
+                                  {reg.region} · R${" "}
+                                  {reg.valueBrl.toLocaleString("pt-BR", {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}{" "}
+                                  ({refMonthYear})
+                                </option>
+                              );
+                            })}
+                          </select>
+                        );
+                      })()
+                    ) : isCepeaWithHistory &&
                     selectedAsset.cepeaIndicator?.relatedSymbol ? (
                       (() => {
                         const relSym =

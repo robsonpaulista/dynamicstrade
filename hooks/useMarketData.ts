@@ -279,7 +279,8 @@ export function useMarketData({
     ]);
     if (
       primaryChartSymbol.startsWith("CEPEA:") &&
-      !cepeaWithDbHistory.has(primaryChartSymbol)
+      !cepeaWithDbHistory.has(primaryChartSymbol) &&
+      !primaryChartSymbol.startsWith("CEPEA:DB:")
     ) {
       setPrimaryHistory(null);
       return;

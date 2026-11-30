@@ -331,17 +331,29 @@ const CEPEA_FEIJAO_CACHE_KEY = `${CEPEA_DB_CACHE_PREFIX}feijao-latest`;
 
 const FEIJAO_REGION_LABELS: Readonly<Record<string, string>> = {
   barreiras: "Barreiras (BA)",
+  "belo-horizonte": "Belo Horizonte (MG)",
+  campinas: "Campinas (SP)",
   "centro-noroeste-goiano": "Centro/Noroeste Goiano",
   curitiba: "Curitiba (PR)",
   "distrito-federal": "Distrito Federal",
   itapeva: "Itapeva (SP)",
+  "jequitinhonha-vale": "Jequitinhonha/Vale (MG)",
+  "leste-de-sc": "Leste de SC",
   "leste-goiano": "Leste Goiano",
   "metade-sul-do-parana": "Metade Sul do Paraná",
+  navirai: "Naviraí (MS)",
+  "nordeste-rio-grandense": "Nordeste Rio-grandense",
   "noroeste-de-minas": "Noroeste de Minas",
   "noroeste-do-parana": "Noroeste do Paraná",
+  "norte-goiano": "Norte Goiano",
   "oeste-catarinense": "Oeste Catarinense",
+  "presidente-prudente-aracatuba": "Pres. Prudente/Araçatuba",
+  "primavera-do-leste": "Primavera do Leste (MT)",
+  "s-jose-do-rio-preto-rib-preto": "S.J. Rio Preto/Rib. Preto",
   "sao-paulo": "São Paulo",
   sorriso: "Sorriso (MT)",
+  "sul-goiano": "Sul Goiano",
+  "sul-sudoeste-de-minas": "Sul/Sudoeste de Minas",
   "triang-mineiro-alto-paranaiba": "Triâng. Mineiro/Alto Paranaíba",
 };
 
@@ -379,11 +391,18 @@ const FEIJAO_CHART_INDICATOR_MAP: Readonly<Record<string, string>> = {
   "CEPEA:903": "feijao-preto-t1:curitiba",
 };
 
+const FEIJAO_DB_PREFIX = "CEPEA:DB:";
+
 export function isCepeaFeijaoChartSymbol(symbol: string): boolean {
-  return Object.prototype.hasOwnProperty.call(
-    FEIJAO_CHART_INDICATOR_MAP,
-    symbol
-  );
+  const upper = symbol.trim().toUpperCase();
+  if (Object.prototype.hasOwnProperty.call(FEIJAO_CHART_INDICATOR_MAP, upper)) {
+    return true;
+  }
+  if (upper.startsWith(FEIJAO_DB_PREFIX)) {
+    const indicatorId = upper.slice(FEIJAO_DB_PREFIX.length).toLowerCase();
+    return /^feijao-[a-z0-9-]+:[a-z0-9-]+$/.test(indicatorId);
+  }
+  return false;
 }
 
 export async function fetchCepeaFeijaoHistoryAsChart(
@@ -392,7 +411,10 @@ export async function fetchCepeaFeijaoHistoryAsChart(
   interval = "1d",
   now: Date = new Date()
 ): Promise<HistoryResponse> {
-  const indicatorId = FEIJAO_CHART_INDICATOR_MAP[symbol];
+  const upper = symbol.trim().toUpperCase();
+  const indicatorId = upper.startsWith(FEIJAO_DB_PREFIX)
+    ? upper.slice(FEIJAO_DB_PREFIX.length).toLowerCase()
+    : FEIJAO_CHART_INDICATOR_MAP[upper];
   const updatedAt = now.toISOString();
 
   if (!indicatorId) {
