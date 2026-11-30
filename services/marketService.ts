@@ -112,3 +112,33 @@ export async function getMarketNews(
   }
   return (await response.json()) as NewsResponse;
 }
+
+export interface FeijaoImportEntryPayload {
+  indicatorId: string;
+  priceDate: string;
+  priceBrl: number;
+  sourceFile?: string;
+}
+
+export interface FeijaoImportApiResponse {
+  ok: boolean;
+  saved?: number;
+  dates?: string[];
+  error?: string;
+}
+
+export async function importCepeaFeijaoEntries(
+  entries: readonly FeijaoImportEntryPayload[]
+): Promise<FeijaoImportApiResponse> {
+  const response = await fetch("/api/cepea/feijao/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ entries }),
+  });
+
+  const data = (await response.json()) as FeijaoImportApiResponse;
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error ?? `Falha ao salvar cotações (HTTP ${response.status})`);
+  }
+  return data;
+}

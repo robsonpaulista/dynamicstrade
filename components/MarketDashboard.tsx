@@ -15,6 +15,7 @@ import type { SelectedAssetInfo } from "@/lib/types";
 import { DEFAULT_WATCHLIST } from "@/lib/watchlist";
 import { CommodityFxImpactCard } from "./CommodityFxImpactCard";
 import { DemoTour, type DemoStep, type DemoTargetKey } from "./DemoTour";
+import { FeijaoPrintImportModal } from "./FeijaoPrintImportModal";
 import { FxSimulator } from "./FxSimulator";
 import { MarketRadar, type RadarTab } from "./MarketRadar";
 import { SeasonalityPanel } from "./SeasonalityPanel";
@@ -213,6 +214,7 @@ export function MarketDashboard() {
   >("brl");
   const [tvModeEnabled, setTvModeEnabled] = useState<boolean>(true);
   const [demoOpen, setDemoOpen] = useState<boolean>(false);
+  const [feijaoImportOpen, setFeijaoImportOpen] = useState<boolean>(false);
   const [demoStepIndex, setDemoStepIndex] = useState<number>(0);
   const [forcedRadarTab, setForcedRadarTab] = useState<RadarTab | null>(null);
 
@@ -535,6 +537,7 @@ export function MarketDashboard() {
                 setSelectedAsset(asset);
                 setRightMode("charts");
               }}
+              onOpenFeijaoImport={() => setFeijaoImportOpen(true)}
             />
           </div>
 
@@ -948,6 +951,12 @@ export function MarketDashboard() {
           </div>
         </div>
       </main>
+
+      <FeijaoPrintImportModal
+        isOpen={feijaoImportOpen}
+        onClose={() => setFeijaoImportOpen(false)}
+        onSaved={() => void refreshNow()}
+      />
 
       <DemoTour
         isOpen={demoOpen}

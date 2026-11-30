@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Pause, Play, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Pause, Play, Search, Upload } from "lucide-react";
 import { StatusDot } from "./StatusDot";
 import { convertUsdToBrUnit } from "@/lib/commodityUnits";
 import {
@@ -39,6 +39,7 @@ interface WatchlistTableProps {
   isLoading: boolean;
   tvModeEnabled?: boolean;
   onSelectAsset: (asset: SelectedAssetInfo) => void;
+  onOpenFeijaoImport?: () => void;
 }
 
 const TABS: readonly { id: AssetCategory; label: string }[] = [
@@ -74,6 +75,7 @@ export function WatchlistTable({
   isLoading,
   tvModeEnabled = true,
   onSelectAsset,
+  onOpenFeijaoImport,
 }: WatchlistTableProps) {
   const [activeTab, setActiveTab] = useState<AssetCategory>("acoes");
   const [commoditySubTab, setCommoditySubTab] =
@@ -521,11 +523,23 @@ export function WatchlistTable({
                   Internacional (CME / ICE)
                 </button>
               </div>
-              <span className="text-[10.5px] text-zinc-500">
-                {commoditySubTab === "brasil"
-                  ? "Fonte: CEPEA/ESALQ-USP · Indicadores diários físicos"
-                  : "Bolsas internacionais (~15 min atraso) · Clique para impacto USD × BRL"}
-              </span>
+              <div className="flex items-center gap-2">
+                {commoditySubTab === "brasil" && onOpenFeijaoImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenFeijaoImport}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[10.5px] font-medium cursor-pointer transition-colors"
+                  >
+                    <Upload className="h-3 w-3" />
+                    Importar print Feijão
+                  </button>
+                )}
+                <span className="text-[10.5px] text-zinc-500">
+                  {commoditySubTab === "brasil"
+                    ? "Fonte: CEPEA/ESALQ-USP · Indicadores diários físicos"
+                    : "Bolsas internacionais (~15 min atraso) · Clique para impacto USD × BRL"}
+                </span>
+              </div>
             </div>
 
             {commoditySubTab === "brasil" ? (
